@@ -37,6 +37,9 @@ pa_skills/
 - **Funciona igual en macOS, Linux y Windows.** Usa `node:path` y `node:os`, nunca rutas
   con `/` escritas a mano ni órdenes de la consola. En Windows, `--enlazar` crea una unión
   de directorio (`junction`), que no pide modo de desarrollador.
+- **En Windows se instala por copia.** La unión no siempre funciona bien allí; la copia se
+  probó en Windows el 2026-11-23 y funciona. `--enlazar` es para macOS y Linux, y la
+  documentación lo recomienda solo ahí.
 - **Solo toca lo suyo.** Una copia suya lleva la marca `.pa-skills.json`, y un enlace suyo
   apunta a `skills/`. No pisa una carpeta ajena salvo con `--forzar`, y entonces la guarda
   antes en `<destino>-respaldo/`. El respaldo va **fuera** de la carpeta de skills: dentro,

@@ -108,3 +108,38 @@ elementos. El orden alfabético da igual, porque las dos se ordenan igual.
 compara. **Con números es real** si el orden importa: `[10, 9, 1].sort()` da `[1, 10, 9]`.
 
 **Qué hacer**: marcarlo, o pasarle un comparador si así se lee mejor.
+
+## «TODO» que es una palabra, no una tarea
+
+**Regla**: `java:S1135` y las equivalentes de otros lenguajes (*Track uses of "TODO" tags*).
+
+**Qué pasa**: la regla busca la palabra «todo» en cualquier comentario, sin mirar mayúsculas.
+En un código comentado en castellano salta con «todo», «Todo el montaje…» o con un valor de
+enumerado que se llama así (un ámbito `TODO`, por ejemplo), y ninguno es una tarea pendiente.
+
+**Cómo comprobarlo**: lee la línea de cada aviso, no el mensaje. Busca además las etiquetas de
+verdad (`TODO:`, `// TODO `, `FIXME`) en todo el código: si no hay ninguna, todos los avisos de la
+regla son de la palabra.
+
+**Qué hacer**: la regla no tiene parámetros. Desactivarla en la copia del perfil si el equipo no
+usa esas etiquetas, o marcar cada aviso. Si sí las usa, una regla de plantilla que busque un
+patrón en los comentarios (en Java, *Track comments matching a regular expression*) con `TODO:`
+podría sustituirla; no está comprobado.
+
+## Método transaccional llamado por `this` desde otro igual de transaccional
+
+**Regla**: `java:S6809` (*Methods with Spring proxy should not be called via "this"*).
+
+**Qué pasa**: la regla teme, con razón, que la anotación del método llamado (`@Transactional`,
+`@Async`, `@Cacheable`) no se aplique porque la llamada no pasa por el proxy. Pero si quien llama
+ya tiene una transacción de escritura y el llamado solo pide la propagación por omisión
+(`REQUIRED`), con o sin `readOnly`, el resultado es el mismo: la llamada corre dentro de la
+transacción que ya hay.
+
+**Cómo comprobarlo**: abre las dos anotaciones. **Es real** si el llamado pide algo que el que
+llama no da: `REQUIRES_NEW`, `NOT_SUPPORTED`, otro `rollbackFor` o `noRollbackFor`, otro
+aislamiento, `@Async` o `@Cacheable`, o si quien llama no tiene ninguna transacción (una tarea
+`@Scheduled` sin la suya, por ejemplo).
+
+**Qué hacer**: marcarlo con ese porqué. Si el llamado lleva la anotación solo por si se llama
+desde fuera, también vale dejarlo y decirlo en un comentario.

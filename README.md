@@ -28,16 +28,18 @@ siguiente sesión, en cualquier proyecto.
 | --- | --- |
 | `node install.mjs` | instala todas, copiadas |
 | `node install.mjs live-review` | solo las que se nombran |
-| `node install.mjs --enlazar` | las enlaza al repositorio en vez de copiarlas: un `git pull` las actualiza (en Windows, una unión de directorio, que no pide permisos) |
+| `node install.mjs --enlazar` | las enlaza al repositorio en vez de copiarlas: un `git pull` las actualiza. Para macOS y Linux; en Windows, mejor la copia |
 | `node install.mjs --destino ../mi-proyecto/.claude/skills` | en un proyecto, en vez de en las personales |
 | `node install.mjs --listar` | cómo está cada una en el destino |
 | `node install.mjs --simular` | lo que haría, sin tocar nada |
 | `node install.mjs --desinstalar` | quita las que instaló este script, y nada más |
 | `node install.mjs --forzar` | sustituye una carpeta con el mismo nombre que no instaló este script, guardándola antes en `<destino>-respaldo/` |
 
-**En tus propios equipos, mejor `--enlazar`**: actualizarlas es un `git pull`. **Para
-llevarlas a otro sitio sin el repositorio, la copia.** Volver a ejecutar el instalador es
-seguro:
+**En tus propios equipos con macOS o Linux, mejor `--enlazar`**: actualizarlas es un
+`git pull`. **En Windows, la copia**: allí el enlace es una unión de directorio, que no
+siempre funciona bien, y la copia es lo probado. Para actualizarlas, `git pull` y otra vez
+`node install.mjs`. **Para llevarlas a otro sitio sin el repositorio, también la copia.**
+Volver a ejecutar el instalador es seguro:
 - deja como está lo que ya está al día;
 - actualiza sus copias;
 - no pisa una carpeta que no sea suya.
