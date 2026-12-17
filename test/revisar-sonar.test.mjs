@@ -1,4 +1,4 @@
-// Pruebas de skills/revisar-sonar/scripts/avisos.mjs contra un SonarQube de pega.
+// Pruebas de los scripts de skills/revisar-sonar: avisos.mjs contra un SonarQube de pega, e informe.mjs.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(RAIZ, 'skills', 'revisar-sonar', 'scripts', 'avisos.mjs');
+const INFORME = path.join(RAIZ, 'skills', 'revisar-sonar', 'scripts', 'informe.mjs');
 const TOKEN = 'token-de-prueba';
 const lanzar = promisify(execFile);
 
@@ -242,5 +243,153 @@ describe('revisar-sonar: avisos.mjs', () => {
     r = await avisos(['demo'], { SONAR_HOST_URL: 'http://127.0.0.1:1' });
     assert.equal(r.codigo, 1);
     assert.match(r.stderr, /SonarQube no responde en http:\/\/127\.0\.0\.1:1/);
+  });
+});
+
+// ------------------------------------------------------------------ informe.mjs
+
+const regla = (clave, avisos, impactos) => ({ regla: clave, nombre: `Nombre de ${clave}`, impactos, avisos, sitios: [] });
+// Ocho avisos en cinco reglas, como los da «avisos.mjs --json».
+const AVISOS_JSON = {
+  servidor: 'http://sonar.ejemplo',
+  proyecto: 'demo',
+  analizado: '2026-12-17T13:30:23+0000',
+  rama: 'main',
+  puerta: 'OK',
+  avisosNuevos: 0,
+  lineas: 1200,
+  cobertura: 91.5,
+  duplicacion: 1,
+  avisosPorCalidad: { seguridad: 1, fiabilidad: 2, mantenibilidad: 5 },
+  puntosCalientes: 0,
+  perfiles: { ts: 'Perfil TS' },
+  filtro: { reglas: [], severidades: [], calidades: [], fichero: null, nuevos: false },
+  avisos: 8,
+  truncado: false,
+  reglas: [
+    regla('ts:A', 3, ['mant:low']),
+    regla('ts:B', 2, ['fiab:high']),
+    regla('ts:C', 1, ['mant:blocker']),
+    regla('ts:D', 1, ['mant:low']),
+    regla('ts:E', 1, ['segu:high']),
+  ],
+};
+const hallazgo = (h) => ({ sitios: ['src/x.ts:1'], porque: 'Se ve en el código.', propuesta: 'Arreglarlo.', ...h });
+const REVISION = {
+  proyecto: 'demo',
+  valido: true,
+  validez: ['El commit analizado es el último de `main`.'],
+  hallazgos: [
+    hallazgo({ regla: 'ts:B', veredicto: 'real', titulo: 'Un fallo de verdad' }),
+    hallazgo({ regla: 'ts:A', veredicto: 'deuda', avisos: 1, titulo: 'Deuda cara' }),
+    hallazgo({ regla: 'ts:A', veredicto: 'deuda', avisos: 1, barato: true, titulo: 'Deuda barata' }),
+    hallazgo({ regla: 'ts:E', veredicto: 'falso-positivo', titulo: 'No es un problema' }),
+  ],
+};
+
+/** Escribe los dos JSON en una carpeta temporal y lanza informe.mjs. */
+async function informe(av, rev, extra = []) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'revisar-sonar-informe-'));
+  const salida = path.join(dir, 'informe.html');
+  fs.writeFileSync(path.join(dir, 'avisos.json'), JSON.stringify(av));
+  fs.writeFileSync(path.join(dir, 'revision.json'), JSON.stringify(rev));
+  const args = [INFORME, '--avisos', path.join(dir, 'avisos.json'), '--revision', path.join(dir, 'revision.json'), '--salida', salida, ...extra];
+  let r;
+  try {
+    const { stdout, stderr } = await lanzar(process.execPath, args);
+    r = { codigo: 0, stdout, stderr };
+  } catch (e) {
+    r = { codigo: e.code, stdout: e.stdout, stderr: e.stderr };
+  }
+  r.html = fs.existsSync(salida) ? fs.readFileSync(salida, 'utf8') : null;
+  fs.rmSync(dir, { recursive: true, force: true });
+  return r;
+}
+
+const seccion = (html, id) => html.slice(html.indexOf(`id="${id}"`), html.indexOf('</section>', html.indexOf(`id="${id}"`)));
+
+describe('revisar-sonar: informe.mjs', () => {
+  it('reparte los avisos entre los veredictos y calcula lo que queda sin revisar', async () => {
+    const r = await informe(AVISOS_JSON, REVISION);
+    assert.equal(r.codigo, 0, r.stderr);
+    assert.match(r.stdout, /8 avisos; reales 2, falsos positivos 1, deuda 2, sin revisar 3 \(3 reglas\)/);
+    assert.match(r.html, /Veredicto de los 8 avisos abiertos/);
+    assert.match(r.html, /data-tip="Defectos reales: 2 avisos \(25 %\) en 1 regla"/);
+    assert.match(r.html, /data-tip="Sin revisar: 3 avisos \(37,5 %\) en 3 reglas"/);
+    const sin = seccion(r.html, 'sin-revisar');
+    assert.match(sin, /ts:A<\/code><\/a><\/td>.*?<td class="n">1 de 3<\/td>/s, 'a ts:A le queda uno de sus tres avisos');
+    assert.doesNotMatch(sin, /ts:B|ts:E/, 'lo revisado entero no sale');
+  });
+
+  it('pone lo más grave primero en lo que queda sin revisar, y lo barato primero en la deuda', async () => {
+    const r = await informe(AVISOS_JSON, REVISION);
+    const sin = seccion(r.html, 'sin-revisar');
+    assert.ok(sin.indexOf('ts:C') < sin.indexOf('ts:A') && sin.indexOf('ts:A') < sin.indexOf('ts:D'), 'bloqueante, y después por avisos y por clave');
+    const deuda = seccion(r.html, 'deuda');
+    assert.ok(deuda.indexOf('Deuda barata') < deuda.indexOf('Deuda cara'));
+  });
+
+  it('enlaza cada regla a sus avisos en Sonar y pinta las cifras del análisis', async () => {
+    const r = await informe(AVISOS_JSON, REVISION);
+    assert.ok(r.html.includes('href="http://sonar.ejemplo/project/issues?id=demo&amp;rules=ts%3AB&amp;issueStatuses=OPEN%2CCONFIRMED"'));
+    assert.match(r.html, /Cobertura<\/div><div class="valor">91,5 %/);
+    // La forma exacta depende de la versión de ICU de Node («, 13:30» o « a las 13:30»).
+    assert.match(r.html, /17 de diciembre de 2026(,| a las) 13:30 UTC/);
+    assert.match(r.html, /mantenibilidad bloqueante/);
+  });
+
+  it('escapa los textos y solo deja código, negrita y cursiva', async () => {
+    const rev = structuredClone(REVISION);
+    rev.hallazgos[0].titulo = '<script>alert(1)</script> con `<b>` y **fuerte** y *suave*';
+    rev.hallazgos[0].sitios = ['src/"comillas".ts:1'];
+    const r = await informe(AVISOS_JSON, rev);
+    assert.equal(r.codigo, 0, r.stderr);
+    assert.ok(!r.html.includes('<script>'));
+    assert.ok(r.html.includes('&lt;script&gt;alert(1)&lt;/script&gt; con <code>&lt;b&gt;</code> y <strong>fuerte</strong> y <em>suave</em>'));
+    assert.ok(r.html.includes('<code>src/&quot;comillas&quot;.ts:1</code>'));
+  });
+
+  it('dice todo lo que no cuadra, sale con 2 y no escribe nada', async () => {
+    const rev = {
+      hallazgos: [
+        { regla: 'ts:Z', veredicto: 'malo', titulo: 'x', sitios: [], porque: 'p' },
+        hallazgo({ regla: 'ts:A', veredicto: 'deuda', titulo: 'sin número' }),
+        hallazgo({ regla: 'ts:A', veredicto: 'deuda', avisos: 1, titulo: 'con número' }),
+        hallazgo({ regla: 'ts:B', veredicto: 'real', avisos: 5, titulo: 'de más' }),
+        { regla: 'ts:E', veredicto: 'falso-positivo', titulo: 'sin propuesta', sitios: ['f:1'], porque: 'p' },
+      ],
+    };
+    const r = await informe(AVISOS_JSON, rev);
+    assert.equal(r.codigo, 2);
+    assert.equal(r.html, null);
+    for (const esperado of [
+      /falta «valido»/,
+      /falta «validez»/,
+      /ts:Z\): la regla no tiene avisos abiertos en demo/,
+      /veredicto «malo»/,
+      /ts:Z\): «sitios» tiene que ser una lista/,
+      /ts:A: tiene 2 hallazgos, y cada uno tiene que decir cuántos «avisos» cubre/,
+      /ts:B: los hallazgos suman 5 avisos y la regla tiene 2/,
+      /ts:E\): falta «propuesta»/,
+    ]) {
+      assert.match(r.stderr, esperado);
+    }
+  });
+
+  it('no acepta avisos sacados con filtros ni de otro proyecto', async () => {
+    const av = structuredClone(AVISOS_JSON);
+    av.filtro.calidades = ['SECURITY'];
+    let r = await informe(av, REVISION);
+    assert.equal(r.codigo, 2);
+    assert.match(r.stderr, /con filtros/);
+    r = await informe(AVISOS_JSON, { ...REVISION, proyecto: 'otro' });
+    assert.equal(r.codigo, 2);
+    assert.match(r.stderr, /la revisión es de «otro» y los avisos, de «demo»/);
+  });
+
+  it('pide los tres ficheros', async () => {
+    const r = await lanzar(process.execPath, [INFORME, '--avisos', 'a.json']).catch((e) => e);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /Falta --revision, --salida/);
   });
 });

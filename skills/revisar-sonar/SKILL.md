@@ -1,6 +1,6 @@
 ---
 name: revisar-sonar
-description: Revisar los avisos de un análisis de SonarQube de un repositorio y decidir, regla por regla y leyendo el código, cuáles son defectos reales, cuáles falsos positivos y cuáles deuda, sin fiarse de la severidad que pone Sonar. Comprueba antes que el informe vale (lo analizado, pruebas, cobertura, dependencias, perfil de calidad), trae los avisos agrupados por regla con un script que solo necesita un token de análisis, y termina en un informe con lo que hay que arreglar, lo que hay que marcar o configurar en Sonar y lo que queda sin revisar. Úsala cuando el usuario pida revisar, mirar, resumir o priorizar lo que dice Sonar o SonarQube de un proyecto (sus avisos, issues, code smells, bugs, vulnerabilidades, puntos calientes o la puerta de calidad), o pregunte si un aviso de Sonar es un falso positivo, aunque no nombre la skill. Úsala también al explicar o planear cómo se haría, aunque aún no se cambie nada.
+description: Revisar los avisos de un análisis de SonarQube de un repositorio y decidir, regla por regla y leyendo el código, cuáles son defectos reales, cuáles falsos positivos y cuáles deuda, sin fiarse de la severidad que pone Sonar. Comprueba antes que el informe vale (lo analizado, pruebas, cobertura, dependencias, perfil de calidad), trae los avisos agrupados por regla con un script que solo necesita un token de análisis, y termina en un informe en HTML, con un panel de resumen arriba, con lo que hay que arreglar, lo que hay que marcar o configurar en Sonar y lo que queda sin revisar. Úsala cuando el usuario pida revisar, mirar, resumir o priorizar lo que dice Sonar o SonarQube de un proyecto (sus avisos, issues, code smells, bugs, vulnerabilidades, puntos calientes o la puerta de calidad), o pregunte si un aviso de Sonar es un falso positivo, aunque no nombre la skill. Úsala también al explicar o planear cómo se haría, aunque aún no se cambie nada.
 ---
 
 # revisar-sonar
@@ -156,18 +156,26 @@ regla en otro sitio puede ser cierta.
 
 ## 8. El informe
 
-Con esta forma, en el chat o en el fichero que pida el usuario:
+**El informe es un HTML** que escribe `scripts/informe.mjs`, con un panel de resumen arriba: si
+el análisis vale, el reparto de los avisos entre reales, deuda, falsos positivos y sin revisar, y
+las cifras de Sonar. No lo escribas a mano: el script lo deja siempre igual, comprueba que tus
+veredictos cuadran con los avisos y **calcula él lo que queda sin revisar**, así que no se puede
+olvidar una regla.
 
-1. **Qué se analizó**: proyecto, rama, fecha, commit si se sabe, perfil por lenguaje, pruebas
-   y cobertura, y si el informe vale (§2).
-2. **Cifras**: avisos por calidad, puerta, avisos nuevos, puntos calientes.
-3. **Reales**: uno por línea, con `fichero:línea`, qué sale mal y el arreglo que propones.
-4. **Falsos positivos**: por regla, por qué lo son (dónde está garantizado) y qué hacer en
-   Sonar, con el valor exacto (§7).
-5. **Deuda**: por regla, con su número de avisos; primero lo barato.
-6. **Sin revisar**: las reglas que no has mirado, los puntos calientes sin leer, y por qué.
+1. Saca los avisos sin filtros: `avisos.mjs <proyecto> --json > avisos.json`.
+2. Escribe tus veredictos en `revision.json`: un hallazgo por regla, o por cada grupo de sitios
+   que se parecen, con su veredicto, sus `fichero:línea`, el porqué y la propuesta. El formato,
+   con un ejemplo, está en `references/informe.md`: léelo antes de escribirlo.
+3. `informe.mjs --avisos avisos.json --revision revision.json --salida informe.html`. Si sale
+   con 2, dice todo lo que no cuadra: corrígelo en la revisión, no en el HTML.
+4. Los tres ficheros, juntos y **fuera del repositorio revisado**, salvo que el usuario diga
+   otra cosa. Dale la ruta del HTML y ábreselo si la herramienta lo permite.
+5. **En el chat, solo el resumen**: tres o cuatro líneas con los defectos reales y lo más
+   urgente, y la ruta del informe. El detalle está en el HTML; repetirlo en el chat es leerlo dos
+   veces.
 
-Si la revisión es larga, deja escrito qué reglas llevas para poder seguir en otra sesión.
+Si la revisión es larga, ve completando `revision.json` regla a regla y genera el informe cuando
+quieras: lo que falta sale en «Sin revisar», y otra sesión puede seguir desde ahí.
 
 ## Al terminar
 
@@ -182,3 +190,5 @@ Si la revisión es larga, deja escrito qué reglas llevas para poder seguir en o
 5. No se ha cambiado nada en Sonar ni en el código sin el visto bueno del usuario, y cada
    propuesta para Sonar lleva su valor exacto (§7).
 6. El token no ha salido en ninguna orden, fichero ni mensaje (§1).
+7. El informe es el HTML de `informe.mjs`, generado sin errores con los avisos sin filtrar, y en
+   el chat va solo el resumen con su ruta (§8).
