@@ -12,6 +12,7 @@ pa_skills/
 │                         assets/, scripts/ y references/
 ├── install.mjs           el instalador: Node 18.17+, solo módulos de serie
 ├── test/install.test.mjs sus pruebas, y la validación de todas las skills
+├── test/<skill>.test.mjs las de los scripts de una skill (revisar-sonar)
 ├── package.json          solo para «npm test» y «npm run instalar»: sin dependencias
 └── .gitattributes        todo en LF, también al sacarlo en Windows
 ```
@@ -49,9 +50,11 @@ pa_skills/
 ## Pruebas
 
 ```bash
-npm test        # o: node --test test/install.test.mjs
+npm test        # o: node --test test/install.test.mjs test/revisar-sonar.test.mjs
 ```
 
 Prueban todas las skills del repositorio y el instalador contra carpetas temporales, sin
 tocar `~/.claude`. Una skill nueva no necesita prueba propia para pasar la validación, pero
-si trae un script con lógica, la lleva en `test/`.
+si trae un script con lógica, la lleva en `test/<skill>.test.mjs`, y ese fichero se añade al
+guion `test` de `package.json`. Si el script habla con un servicio, la prueba levanta uno de
+pega en un puerto local (como `revisar-sonar.test.mjs`), sin depender de que haya uno de verdad.

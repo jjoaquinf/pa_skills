@@ -8,6 +8,7 @@ proyecto, con un instalador que funciona igual en macOS, Linux y Windows.
 | Skill | Para qué |
 | --- | --- |
 | [`live-review`](skills/live-review/SKILL.md) | Revisión visual en vivo de una aplicación web: el usuario señala sobre la propia página lo que está mal y escribe una nota; Claude lee cada nota con el componente y el fichero que la pintan (Angular, React, Vue o Svelte en desarrollo), sus estilos y su ruta, y la convierte en trabajo. |
+| [`revisar-sonar`](skills/revisar-sonar/SKILL.md) | Revisar los avisos de un análisis de SonarQube regla por regla, leyendo el código: comprueba antes que el informe vale, los trae agrupados con un script que solo necesita un token de análisis, separa defectos reales, falsos positivos y deuda, y termina en un informe con qué arreglar y qué marcar o configurar en Sonar. |
 
 ## Instalarlas
 
